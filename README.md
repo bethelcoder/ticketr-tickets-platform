@@ -218,7 +218,7 @@ Note: Make sure your webhook endpoint (`/api/webhooks/stripe`) is properly confi
 2. Join queue for desired event
 3. Receive ticket offer
 4. Complete purchase within time limit
-5. Access digital ticket with QR cod
+5. Access digital ticket with QR code
 
 ## Join the worlds best developer course & community Zero to Full Stack Hero! 🚀
 
