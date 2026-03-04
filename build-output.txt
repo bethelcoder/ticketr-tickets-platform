@@ -1,0 +1,93 @@
+﻿
+> ticketing-saas-convex-clerk@0.1.0 build
+> next build
+
+   Γû▓ Next.js 15.0.3
+   - Environments: .env.local
+
+   Creating an optimized production build ...
+ Γ£ô Compiled successfully
+   Linting and checking validity of types ...
+
+./app/api/cron/cleanup/route.ts
+13:14  Warning: 'err' is defined but never used.  @typescript-eslint/no-unused-vars
+
+./app/api/events/route.ts
+9:14  Warning: 'err' is defined but never used.  @typescript-eslint/no-unused-vars
+22:14  Warning: 'err' is defined but never used.  @typescript-eslint/no-unused-vars
+
+./app/api/events/[eventId]/availability/route.ts
+12:14  Warning: 'error' is defined but never used.  @typescript-eslint/no-unused-vars
+
+./app/api/events/[eventId]/image/route.ts
+17:14  Warning: 'error' is defined but never used.  @typescript-eslint/no-unused-vars
+
+./app/api/events/[eventId]/update/route.ts
+2:23  Warning: 'cancelEvent' is defined but never used.  @typescript-eslint/no-unused-vars
+2:36  Warning: 'updateEventImage' is defined but never used.  @typescript-eslint/no-unused-vars
+
+./app/api/seller/payouts/route.ts
+2:10  Warning: 'auth' is defined but never used.  @typescript-eslint/no-unused-vars
+
+./app/api/storage/upload/route.ts
+19:14  Warning: 'err' is defined but never used.  @typescript-eslint/no-unused-vars
+
+./app/api/users/sync/route.ts
+9:14  Warning: 'err' is defined but never used.  @typescript-eslint/no-unused-vars
+
+./components/SyncUserWithConvex.tsx
+29:6  Warning: React Hook useEffect has a missing dependency: 'user'. Either include it or remove the dependency array.  react-hooks/exhaustive-deps
+
+./lib/data/events.ts
+3:38  Warning: 'not' is defined but never used.  @typescript-eslint/no-unused-vars
+4:10  Warning: 'TICKET_STATUS' is defined but never used.  @typescript-eslint/no-unused-vars
+
+./lib/data/tickets.ts
+3:23  Warning: 'inArray' is defined but never used.  @typescript-eslint/no-unused-vars
+
+./lib/drizzleSchema.ts
+1:54  Warning: 'timestamp' is defined but never used.  @typescript-eslint/no-unused-vars
+
+./lib/payfast.ts
+133:5  Warning: '_requestIP' is defined but never used.  @typescript-eslint/no-unused-vars
+
+info  - Need to disable some ESLint rules? Learn more here: https://nextjs.org/docs/app/building-your-application/configuring/eslint#disabling-rules
+node.exe : Failed to compile.
+At line:1 char:1
++ & "C:\Program Files\nodejs/node.exe" 
+"C:\Users\nduvh\AppData\Roaming\ ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecifie 
+   d: (Failed to compile.:String) [], Re  
+  moteException
+    + FullyQualifiedErrorId : NativeComma 
+   ndError
+ 
+
+./convex/events.ts:279:13
+Type error: This expression is not 
+callable.
+  Type 'RegisteredMutation<"public", { 
+eventId: Id<"events">; }, Promise<void>>' 
+has no call signatures.
+
+[0m [90m 277 |[39m       
+console[33m.[39mlog([32m"Processing 
+queue for next 
+person"[39m)[33m;[39m[0m
+[0m [90m 278 |[39m       [90m// 
+Process queue for next person[39m[0m
+[0m[31m[1m>[22m[39m[90m 279 |[39m  
+     [36mawait[39m 
+processQueue(ctx[33m,[39m { eventId 
+})[33m;[39m[0m
+[0m [90m     |[39m             
+[31m[1m^[22m[39m[0m
+[0m [90m 280 |[39m[0m
+[0m [90m 281 |[39m       
+console[33m.[39mlog([32m"Purchase 
+ticket completed 
+successfully"[39m)[33m;[39m[0m
+[0m [90m 282 |[39m     } 
+[36mcatch[39m (error) {[0m

@@ -1,13 +1,32 @@
 "use client";
 
-import { api } from "@/convex/_generated/api";
-import { useQuery } from "convex/react";
+import { useEffect, useState } from "react";
+import { Event } from "@/lib/schema";
 import EventCard from "./EventCard";
 import Spinner from "./Spinner";
 import { CalendarDays, Ticket } from "lucide-react";
 
 export default function EventList() {
-  const events = useQuery(api.events.get);
+  const [events, setEvents] = useState<Event[] | null>(null);
+
+  useEffect(() => {
+    // Initial fetch
+    fetch("/api/events")
+      .then((r) => r.json())
+      .then(setEvents)
+      .catch(console.error);
+
+    // SSE for live updates
+    const source = new EventSource("/api/realtime/events");
+    source.onmessage = (e) => {
+      try {
+        setEvents(JSON.parse(e.data));
+      } catch { }
+    };
+    source.onerror = () => source.close();
+
+    return () => source.close();
+  }, []);
 
   if (!events) {
     return (
@@ -32,7 +51,7 @@ export default function EventList() {
         <div>
           <h1 className="text-3xl font-bold text-gray-900">Upcoming Events</h1>
           <p className="mt-2 text-gray-600">
-            Discover & book tickets for amazing events
+            Discover &amp; book tickets for amazing events
           </p>
         </div>
         <div className="bg-white px-4 py-2 rounded-lg shadow-sm border border-gray-100">
@@ -49,15 +68,13 @@ export default function EventList() {
       {upcomingEvents.length > 0 ? (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-12">
           {upcomingEvents.map((event) => (
-            <EventCard key={event._id} eventId={event._id} />
+            <EventCard key={event.id} eventId={event.id} />
           ))}
         </div>
       ) : (
         <div className="bg-gray-50 rounded-lg p-12 text-center mb-12">
           <Ticket className="w-12 h-12 text-gray-400 mx-auto mb-4" />
-          <h3 className="text-lg font-medium text-gray-900">
-            No upcoming events
-          </h3>
+          <h3 className="text-lg font-medium text-gray-900">No upcoming events</h3>
           <p className="text-gray-600 mt-1">Check back later for new events</p>
         </div>
       )}
@@ -68,7 +85,7 @@ export default function EventList() {
           <h2 className="text-2xl font-bold text-gray-900 mb-6">Past Events</h2>
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {pastEvents.map((event) => (
-              <EventCard key={event._id} eventId={event._id} />
+              <EventCard key={event.id} eventId={event.id} />
             ))}
           </div>
         </>

@@ -1,16 +1,14 @@
-import { getConvexClient } from "@/lib/convex";
-import { api } from "@/convex/_generated/api";
 import { auth } from "@clerk/nextjs/server";
 import { redirect } from "next/navigation";
 import Ticket from "@/components/Ticket";
+import { getUserTickets } from "@/lib/data/tickets";
 
 async function TicketSuccess() {
   const { userId } = await auth();
   if (!userId) redirect("/");
 
-  const convex = getConvexClient();
-  const tickets = await convex.query(api.events.getUserTickets, { userId });
-  const latestTicket = tickets[tickets.length - 1];
+  const result = await getUserTickets(userId);
+  const latestTicket = result[result.length - 1]?.ticket;
 
   if (!latestTicket) {
     redirect("/");
@@ -28,7 +26,7 @@ async function TicketSuccess() {
           </p>
         </div>
 
-        <Ticket ticketId={latestTicket._id} />
+        <Ticket ticketId={latestTicket.id} />
       </div>
     </div>
   );

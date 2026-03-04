@@ -1,8 +1,7 @@
 "use client";
 
-import { api } from "@/convex/_generated/api";
-import { useQuery } from "convex/react";
-import { Id } from "@/convex/_generated/dataModel";
+import { useEffect, useState } from "react";
+import { Event } from "@/lib/schema";
 import {
   CalendarDays,
   MapPin,
@@ -17,31 +16,85 @@ import {
 import { useUser } from "@clerk/nextjs";
 import PurchaseTicket from "./PurchaseTicket";
 import { useRouter } from "next/navigation";
-import { useStorageUrl } from "@/lib/utils";
 import Image from "next/image";
 
-export default function EventCard({ eventId }: { eventId: Id<"events"> }) {
+type Availability = {
+  isSoldOut: boolean;
+  totalTickets: number;
+  purchasedCount: number;
+  activeOffers: number;
+  remainingTickets: number;
+  available: boolean;
+  availableSpots: number;
+};
+
+type QueuePosition = {
+  id: number;
+  eventId: number;
+  userId: string;
+  status: string;
+  offerExpiresAt: number | null;
+  position: number;
+} | null;
+
+type TicketData = { id: number; status: string } | null;
+
+export default function EventCard({ eventId }: { eventId: number }) {
   const { user } = useUser();
   const router = useRouter();
-  const event = useQuery(api.events.getById, { eventId });
-  const availability = useQuery(api.events.getEventAvailability, { eventId });
-  const userTicket = useQuery(api.tickets.getUserTicketForEvent, {
-    eventId,
-    userId: user?.id ?? "",
-  });
-  const queuePosition = useQuery(api.waitingList.getQueuePosition, {
-    eventId,
-    userId: user?.id ?? "",
-  });
-  const imageUrl = useStorageUrl(event?.imageStorageId);
 
-  if (!event || !availability) {
-    return null;
-  }
+  const [event, setEvent] = useState<Event | null>(null);
+  const [availability, setAvailability] = useState<Availability | null>(null);
+  const [userTicket, setUserTicket] = useState<TicketData>(null);
+  const [queuePosition, setQueuePosition] = useState<QueuePosition>(undefined as unknown as QueuePosition);
+
+  // Fetch event
+  useEffect(() => {
+    fetch(`/api/events/${eventId}`)
+      .then((r) => r.json())
+      .then(setEvent)
+      .catch(console.error);
+  }, [eventId]);
+
+  // SSE for live availability
+  useEffect(() => {
+    const source = new EventSource(`/api/realtime/event-availability/${eventId}`);
+    source.onmessage = (e) => {
+      try { setAvailability(JSON.parse(e.data)); } catch { }
+    };
+    source.onerror = () => source.close();
+    return () => source.close();
+  }, [eventId]);
+
+  // SSE for live queue position
+  useEffect(() => {
+    if (!user?.id) return;
+    const source = new EventSource(
+      `/api/realtime/queue-position?eventId=${eventId}&userId=${user.id}`
+    );
+    source.onmessage = (e) => {
+      try { setQueuePosition(JSON.parse(e.data)); } catch { }
+    };
+    source.onerror = () => {
+      setQueuePosition(null);
+      source.close();
+    };
+    return () => source.close();
+  }, [eventId, user?.id]);
+
+  // Fetch user ticket
+  useEffect(() => {
+    if (!user?.id) return;
+    fetch(`/api/tickets/0?eventId=${eventId}&userId=${user.id}`)
+      .then((r) => r.json())
+      .then(setUserTicket)
+      .catch(console.error);
+  }, [eventId, user?.id]);
+
+  if (!event || !availability) return null;
 
   const isPastEvent = event.eventDate < Date.now();
-
-  const isEventOwner = user?.id === event?.userId;
+  const isEventOwner = user?.id === event.userId;
 
   const renderQueuePosition = () => {
     if (!queuePosition || queuePosition.status !== "waiting") return null;
@@ -63,8 +116,7 @@ export default function EventCard({ eventId }: { eventId: Id<"events"> }) {
           <div className="flex items-center">
             <CircleArrowRight className="w-5 h-5 text-amber-500 mr-2" />
             <span className="text-amber-700 font-medium">
-              You&apos;re next in line! (Queue position:{" "}
-              {queuePosition.position})
+              You&apos;re next in line! (Queue position: {queuePosition.position})
             </span>
           </div>
           <div className="flex items-center">
@@ -113,12 +165,10 @@ export default function EventCard({ eventId }: { eventId: Id<"events"> }) {
         <div className="mt-4 flex items-center justify-between p-3 bg-green-50 rounded-lg border border-green-100">
           <div className="flex items-center">
             <Check className="w-5 h-5 text-green-600 mr-2" />
-            <span className="text-green-700 font-medium">
-              You have a ticket!
-            </span>
+            <span className="text-green-700 font-medium">You have a ticket!</span>
           </div>
           <button
-            onClick={() => router.push(`/tickets/${userTicket._id}`)}
+            onClick={() => router.push(`/tickets/${userTicket.id}`)}
             className="text-sm bg-green-600 hover:bg-green-700 text-white px-3 py-1.5 rounded-full font-medium shadow-sm transition-colors duration-200 flex items-center gap-1"
           >
             View your ticket
@@ -152,15 +202,13 @@ export default function EventCard({ eventId }: { eventId: Id<"events"> }) {
   return (
     <div
       onClick={() => router.push(`/event/${eventId}`)}
-      className={`bg-white rounded-xl shadow-sm hover:shadow-lg transition-all duration-300 border border-gray-100 cursor-pointer overflow-hidden relative ${
-        isPastEvent ? "opacity-75 hover:opacity-100" : ""
-      }`}
+      className={`bg-white rounded-xl shadow-sm hover:shadow-lg transition-all duration-300 border border-gray-100 cursor-pointer overflow-hidden relative ${isPastEvent ? "opacity-75 hover:opacity-100" : ""
+        }`}
     >
-      {/* Event Image */}
-      {imageUrl && (
+      {event.imageUrl && (
         <div className="relative w-full h-48">
           <Image
-            src={imageUrl}
+            src={event.imageUrl}
             alt={event.name}
             fill
             className="object-cover"
@@ -170,7 +218,7 @@ export default function EventCard({ eventId }: { eventId: Id<"events"> }) {
         </div>
       )}
 
-      <div className={`p-6 ${imageUrl ? "relative" : ""}`}>
+      <div className={`p-6 ${event.imageUrl ? "relative" : ""}`}>
         <div className="flex justify-between items-start">
           <div>
             <div className="flex flex-col items-start gap-2">
@@ -189,16 +237,14 @@ export default function EventCard({ eventId }: { eventId: Id<"events"> }) {
             )}
           </div>
 
-          {/* Price Tag */}
           <div className="flex flex-col items-end gap-2 ml-4">
             <span
-              className={`px-4 py-1.5 font-semibold rounded-full ${
-                isPastEvent
+              className={`px-4 py-1.5 font-semibold rounded-full ${isPastEvent
                   ? "bg-gray-50 text-gray-500"
                   : "bg-green-50 text-green-700"
-              }`}
+                }`}
             >
-              £{event.price.toFixed(2)}
+              £{(event.price / 100).toFixed(2)}
             </span>
             {availability.purchasedCount >= availability.totalTickets && (
               <span className="px-4 py-1.5 bg-red-50 text-red-700 font-semibold rounded-full text-sm">

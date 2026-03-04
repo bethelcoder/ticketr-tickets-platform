@@ -3,21 +3,13 @@
 import { useState } from "react";
 import { Ban } from "lucide-react";
 import { refundEventTickets } from "@/app/actions/refundEventTickets";
-import { Id } from "@/convex/_generated/dataModel";
 import { useToast } from "@/hooks/use-toast";
 import { useRouter } from "next/navigation";
-import { useMutation } from "convex/react";
-import { api } from "@/convex/_generated/api";
 
-export default function CancelEventButton({
-  eventId,
-}: {
-  eventId: Id<"events">;
-}) {
+export default function CancelEventButton({ eventId }: { eventId: number }) {
   const [isCancelling, setIsCancelling] = useState(false);
   const { toast } = useToast();
   const router = useRouter();
-  const cancelEvent = useMutation(api.events.cancelEvent);
 
   const handleCancel = async () => {
     if (
@@ -31,14 +23,13 @@ export default function CancelEventButton({
     setIsCancelling(true);
     try {
       await refundEventTickets(eventId);
-      await cancelEvent({ eventId });
       toast({
         title: "Event cancelled",
         description: "All tickets have been refunded successfully.",
       });
       router.push("/seller/events");
-    } catch (error) {
-      console.error("Failed to cancel event:", error);
+    } catch (err) {
+      console.error("Failed to cancel event:", err);
       toast({
         variant: "destructive",
         title: "Error",

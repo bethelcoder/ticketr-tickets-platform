@@ -1,17 +1,19 @@
 "use client";
 
 import { useParams } from "next/navigation";
-import { api } from "@/convex/_generated/api";
-import { useQuery } from "convex/react";
-import { Id } from "@/convex/_generated/dataModel";
 import EventForm from "@/components/EventForm";
 import { AlertCircle } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Event } from "@/lib/schema";
 
 export default function EditEventPage() {
   const params = useParams();
-  const event = useQuery(api.events.getById, {
-    eventId: params.id as Id<"events">,
-  });
+  const eventId = Number(params.id);
+  const [event, setEvent] = useState<Event | null>(null);
+
+  useEffect(() => {
+    fetch(`/api/events/${eventId}`).then((r) => r.json()).then(setEvent);
+  }, [eventId]);
 
   if (!event) return null;
 
@@ -28,10 +30,7 @@ export default function EditEventPage() {
             <div className="flex gap-2 text-amber-800">
               <AlertCircle className="w-5 h-5 shrink-0" />
               <p className="text-sm">
-                Note: If you modify the total number of tickets, any tickets
-                already sold will remain valid. You can only increase the total
-                number of tickets, not decrease it below the number of tickets
-                already sold.
+                Note: If you modify the total number of tickets, any tickets already sold will remain valid. You can only increase the total number of tickets, not decrease it below the number of tickets already sold.
               </p>
             </div>
           </div>

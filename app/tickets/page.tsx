@@ -1,16 +1,27 @@
 "use client";
 
-import { api } from "@/convex/_generated/api";
-import { useQuery } from "convex/react";
 import { useUser } from "@clerk/nextjs";
 import TicketCard from "@/components/TicketCard";
 import { Ticket } from "lucide-react";
+import { useEffect, useState } from "react";
+
+type TicketWithEvent = {
+  id: number;
+  status: string;
+  event: { eventDate: number } | null;
+};
 
 export default function MyTicketsPage() {
   const { user } = useUser();
-  const tickets = useQuery(api.events.getUserTickets, {
-    userId: user?.id ?? "",
-  });
+  const [tickets, setTickets] = useState<TicketWithEvent[] | null>(null);
+
+  useEffect(() => {
+    if (!user?.id) return;
+    fetch(`/api/tickets?userId=${user.id}`)
+      .then((r) => r.json())
+      .then(setTickets)
+      .catch(console.error);
+  }, [user?.id]);
 
   if (!tickets) return null;
 
@@ -30,28 +41,22 @@ export default function MyTicketsPage() {
         <div className="flex items-center justify-between mb-8">
           <div>
             <h1 className="text-3xl font-bold text-gray-900">My Tickets</h1>
-            <p className="mt-2 text-gray-600">
-              Manage and view all your tickets in one place
-            </p>
+            <p className="mt-2 text-gray-600">Manage and view all your tickets in one place</p>
           </div>
           <div className="bg-white px-4 py-2 rounded-lg shadow-sm border border-gray-100">
             <div className="flex items-center gap-2 text-gray-600">
               <Ticket className="w-5 h-5" />
-              <span className="font-medium">
-                {tickets.length} Total Tickets
-              </span>
+              <span className="font-medium">{tickets.length} Total Tickets</span>
             </div>
           </div>
         </div>
 
         {upcomingTickets.length > 0 && (
           <div className="mb-12">
-            <h2 className="text-xl font-semibold text-gray-900 mb-4">
-              Upcoming Events
-            </h2>
+            <h2 className="text-xl font-semibold text-gray-900 mb-4">Upcoming Events</h2>
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
               {upcomingTickets.map((ticket) => (
-                <TicketCard key={ticket._id} ticketId={ticket._id} />
+                <TicketCard key={ticket.id} ticketId={ticket.id} />
               ))}
             </div>
           </div>
@@ -59,12 +64,10 @@ export default function MyTicketsPage() {
 
         {pastTickets.length > 0 && (
           <div className="mb-12">
-            <h2 className="text-xl font-semibold text-gray-900 mb-4">
-              Past Events
-            </h2>
+            <h2 className="text-xl font-semibold text-gray-900 mb-4">Past Events</h2>
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
               {pastTickets.map((ticket) => (
-                <TicketCard key={ticket._id} ticketId={ticket._id} />
+                <TicketCard key={ticket.id} ticketId={ticket.id} />
               ))}
             </div>
           </div>
@@ -72,12 +75,10 @@ export default function MyTicketsPage() {
 
         {otherTickets.length > 0 && (
           <div>
-            <h2 className="text-xl font-semibold text-gray-900 mb-4">
-              Other Tickets
-            </h2>
+            <h2 className="text-xl font-semibold text-gray-900 mb-4">Other Tickets</h2>
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
               {otherTickets.map((ticket) => (
-                <TicketCard key={ticket._id} ticketId={ticket._id} />
+                <TicketCard key={ticket.id} ticketId={ticket.id} />
               ))}
             </div>
           </div>
@@ -86,12 +87,8 @@ export default function MyTicketsPage() {
         {tickets.length === 0 && (
           <div className="text-center py-12">
             <Ticket className="w-12 h-12 text-gray-400 mx-auto mb-4" />
-            <h3 className="text-lg font-medium text-gray-900">
-              No tickets yet
-            </h3>
-            <p className="text-gray-600 mt-1">
-              When you purchase tickets, they&apos;ll appear here
-            </p>
+            <h3 className="text-lg font-medium text-gray-900">No tickets yet</h3>
+            <p className="text-gray-600 mt-1">When you purchase tickets, they&apos;ll appear here</p>
           </div>
         )}
       </div>

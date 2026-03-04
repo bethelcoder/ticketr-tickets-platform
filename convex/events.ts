@@ -141,8 +141,21 @@ export const joinWaitingList = mutation({
     const event = await ctx.db.get(eventId);
     if (!event) throw new Error("Event not found");
 
-    // Check if there are any available tickets right now
-    const { available } = await checkAvailability(ctx, { eventId });
+    // Check if there are any available tickets right now (inline — queries can't be called from mutations)
+    const purchasedCountForCheck = await ctx.db
+      .query("tickets")
+      .withIndex("by_event", (q) => q.eq("eventId", eventId))
+      .collect()
+      .then((ts) => ts.filter((t) => t.status === TICKET_STATUS.VALID || t.status === TICKET_STATUS.USED).length);
+
+    const nowForCheck = Date.now();
+    const activeOffersForCheck = await ctx.db
+      .query("waitingList")
+      .withIndex("by_event_status", (q) => q.eq("eventId", eventId).eq("status", WAITING_LIST_STATUS.OFFERED))
+      .collect()
+      .then((entries) => entries.filter((e) => (e.offerExpiresAt ?? 0) > nowForCheck).length);
+
+    const available = event.totalTickets - (purchasedCountForCheck + activeOffersForCheck) > 0;
 
     const now = Date.now();
 

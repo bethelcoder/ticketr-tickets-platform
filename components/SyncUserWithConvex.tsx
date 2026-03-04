@@ -1,31 +1,32 @@
 "use client";
 
-import { api } from "@/convex/_generated/api";
 import { useUser } from "@clerk/nextjs";
-import { useMutation } from "convex/react";
 import { useEffect } from "react";
 
-export default function SyncUserWithConvex() {
+export default function SyncUser() {
   const { user } = useUser();
-  const updateUser = useMutation(api.users.updateUser);
 
   useEffect(() => {
     if (!user) return;
 
     const syncUser = async () => {
       try {
-        await updateUser({
-          userId: user.id,
-          name: `${user.firstName ?? ""} ${user.lastName ?? ""}`.trim(),
-          email: user.emailAddresses[0]?.emailAddress ?? "",
+        await fetch("/api/users/sync", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            userId: user.id,
+            name: `${user.firstName ?? ""} ${user.lastName ?? ""}`.trim(),
+            email: user.emailAddresses[0]?.emailAddress ?? "",
+          }),
         });
-      } catch (error) {
-        console.error("Error syncing user:", error);
+      } catch (err) {
+        console.error("Error syncing user:", err);
       }
     };
 
     syncUser();
-  }, [user, updateUser]);
+  }, [user?.id]);
 
   return null;
 }

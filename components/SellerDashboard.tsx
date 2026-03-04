@@ -1,328 +1,177 @@
 "use client";
-import { createStripeConnectAccountLink } from "@/app/actions/createStripeConnectAccountLink";
-import { createStripeConnectCustomer } from "@/app/actions/createStripeConnectCustomer";
-import { api } from "@/convex/_generated/api";
-import { useUser } from "@clerk/nextjs";
-import { useQuery } from "convex/react";
 
-import { useRouter } from "next/navigation";
-import React, { useState, useEffect } from "react";
-import { createStripeConnectLoginLink } from "@/app/actions/createStripeConnectLoginLink";
-import { getStripeConnectAccountStatus } from "@/app/actions/getStripeConnectAccountStatus";
-import type { AccountStatus } from "@/app/actions/getStripeConnectAccountStatus";
-import { CalendarDays, Cog, Plus } from "lucide-react";
+import { useUser } from "@clerk/nextjs";
 import Link from "next/link";
+import { useEffect, useState } from "react";
+import { SellerProfile } from "@/lib/schema";
+import { CalendarDays, CheckCircle, AlertTriangle, Clock, Plus, Banknote } from "lucide-react";
 import Spinner from "./Spinner";
 
-export default function SellerDashboard() {
-  const [accountCreatePending, setAccountCreatePending] = useState(false);
-  const [accountLinkCreatePending, setAccountLinkCreatePending] =
-    useState(false);
-  const [error, setError] = useState(false);
-  const [accountStatus, setAccountStatus] = useState<AccountStatus | null>(
-    null
-  );
-  const router = useRouter();
-  const { user } = useUser();
-  const stripeConnectId = useQuery(api.users.getUsersStripeConnectId, {
-    userId: user?.id || "",
-  });
+type SellerStats = {
+  totalEvents: number;
+  ticketsSold: number;
+  revenueHeld: number;
+  pendingPayouts: number;
+};
 
-  const isReadyToAcceptPayments =
-    accountStatus?.isActive && accountStatus?.payoutsEnabled;
-
-  useEffect(() => {
-    if (stripeConnectId) {
-      fetchAccountStatus();
-    }
-  }, [stripeConnectId]);
-
-  if (stripeConnectId === undefined) {
-    return <Spinner />;
-  }
-
-  const handleManageAccount = async () => {
-    try {
-      if (stripeConnectId && accountStatus?.isActive) {
-        const loginUrl = await createStripeConnectLoginLink(stripeConnectId);
-        window.location.href = loginUrl;
-      }
-    } catch (error) {
-      console.error("Error accessing Stripe Connect portal:", error);
-      setError(true);
-    }
-  };
-
-  const fetchAccountStatus = async () => {
-    if (stripeConnectId) {
-      try {
-        const status = await getStripeConnectAccountStatus(stripeConnectId);
-        setAccountStatus(status);
-      } catch (error) {
-        console.error("Error fetching account status:", error);
-      }
-    }
-  };
-
-  return (
-    <div className="max-w-3xl mx-auto p-6">
-      <div className="bg-white rounded-lg shadow-lg overflow-hidden">
-        {/* Header Section */}
-        <div className="bg-gradient-to-r from-blue-600 to-blue-800 px-6 py-8 text-white">
-          <h2 className="text-2xl font-bold">Seller Dashboard</h2>
-          <p className="text-blue-100 mt-2">
-            Manage your seller profile and payment settings
+function VerificationBadge({ status }: { status: SellerProfile["verificationStatus"] | null }) {
+  if (!status || status === "not_submitted") {
+    return (
+      <div className="bg-blue-50 border border-blue-200 rounded-xl p-4 flex items-start gap-3">
+        <Banknote className="w-5 h-5 text-blue-600 shrink-0 mt-0.5" />
+        <div>
+          <p className="font-semibold text-blue-900">Set up banking details</p>
+          <p className="text-sm text-blue-700 mt-1">
+            Submit your identity and banking details so we can pay you out after your events.
           </p>
-        </div>
-
-        {/* Main Content */}
-        {isReadyToAcceptPayments && (
-          <>
-            <div className="bg-white p-8 rounded-lg">
-              <h2 className="text-2xl font-semibold text-gray-900 mb-6">
-                Sell tickets for your events
-              </h2>
-              <p className="text-gray-600 mb-8">
-                List your tickets for sale and manage your listings
-              </p>
-              <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-4">
-                <div className="flex justify-center gap-4">
-                  <Link
-                    href="/seller/new-event"
-                    className="flex items-center gap-2 bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition-colors"
-                  >
-                    <Plus className="w-5 h-5" />
-                    Create Event
-                  </Link>
-                  <Link
-                    href="/seller/events"
-                    className="flex items-center gap-2 bg-gray-100 text-gray-700 px-4 py-2 rounded-lg hover:bg-gray-200 transition-colors"
-                  >
-                    <CalendarDays className="w-5 h-5" />
-                    View My Events
-                  </Link>
-                </div>
-              </div>
-            </div>
-
-            <hr className="my-8" />
-          </>
-        )}
-
-        <div className="p-6">
-          {/* Account Creation Section */}
-          {!stripeConnectId && !accountCreatePending && (
-            <div className="text-center py-8">
-              <h3 className="text-xl font-semibold mb-4">
-                Start Accepting Payments
-              </h3>
-              <p className="text-gray-600 mb-6">
-                Create your seller account to start receiving payments securely
-                through Stripe
-              </p>
-              <button
-                onClick={async () => {
-                  setAccountCreatePending(true);
-                  setError(false);
-                  try {
-                    await createStripeConnectCustomer();
-                    setAccountCreatePending(false);
-                  } catch (error) {
-                    console.error(
-                      "Error creating Stripe Connect customer:",
-                      error
-                    );
-                    setError(true);
-                    setAccountCreatePending(false);
-                  }
-                }}
-                className="bg-blue-600 text-white px-6 py-2 rounded-lg hover:bg-blue-700 transition-colors"
-              >
-                Create Seller Account
-              </button>
-            </div>
-          )}
-
-          {/* Account Status Section */}
-          {stripeConnectId && accountStatus && (
-            <div className="space-y-6">
-              {/* Status Cards */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {/* Account Status Card */}
-                <div className="bg-gray-50 rounded-lg p-4">
-                  <h3 className="text-sm font-medium text-gray-500">
-                    Account Status
-                  </h3>
-                  <div className="mt-2 flex items-center">
-                    <div
-                      className={`w-3 h-3 rounded-full mr-2 ${
-                        accountStatus.isActive
-                          ? "bg-green-500"
-                          : "bg-yellow-500"
-                      }`}
-                    />
-                    <span className="text-lg font-semibold">
-                      {accountStatus.isActive ? "Active" : "Pending Setup"}
-                    </span>
-                  </div>
-                </div>
-
-                {/* Payments Status Card */}
-                <div className="bg-gray-50 rounded-lg p-4">
-                  <h3 className="text-sm font-medium text-gray-500">
-                    Payment Capability
-                  </h3>
-                  <div className="mt-2 space-y-1">
-                    <div className="flex items-center">
-                      <svg
-                        className={`w-5 h-5 ${
-                          accountStatus.chargesEnabled
-                            ? "text-green-500"
-                            : "text-gray-400"
-                        }`}
-                        fill="currentColor"
-                        viewBox="0 0 20 20"
-                      >
-                        <path
-                          fillRule="evenodd"
-                          d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z"
-                          clipRule="evenodd"
-                        />
-                      </svg>
-                      <span className="ml-2">
-                        {accountStatus.chargesEnabled
-                          ? "Can accept payments"
-                          : "Cannot accept payments yet"}
-                      </span>
-                    </div>
-                    <div className="flex items-center">
-                      <svg
-                        className={`w-5 h-5 ${
-                          accountStatus.payoutsEnabled
-                            ? "text-green-500"
-                            : "text-gray-400"
-                        }`}
-                        fill="currentColor"
-                        viewBox="0 0 20 20"
-                      >
-                        <path
-                          fillRule="evenodd"
-                          d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z"
-                          clipRule="evenodd"
-                        />
-                      </svg>
-                      <span className="ml-2">
-                        {accountStatus.payoutsEnabled
-                          ? "Can receive payouts"
-                          : "Cannot receive payouts yet"}
-                      </span>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              {/* Requirements Section */}
-              {accountStatus.requiresInformation && (
-                <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-4">
-                  <h3 className="text-sm font-medium text-yellow-800 mb-3">
-                    Required Information
-                  </h3>
-                  {accountStatus.requirements.currently_due.length > 0 && (
-                    <div className="mb-3">
-                      <p className="text-yellow-800 font-medium mb-2">
-                        Action Required:
-                      </p>
-                      <ul className="list-disc pl-5 text-yellow-700 text-sm">
-                        {accountStatus.requirements.currently_due.map((req) => (
-                          <li key={req}>{req.replace(/_/g, " ")}</li>
-                        ))}
-                      </ul>
-                    </div>
-                  )}
-                  {accountStatus.requirements.eventually_due.length > 0 && (
-                    <div>
-                      <p className="text-yellow-800 font-medium mb-2">
-                        Eventually Needed:
-                      </p>
-                      <ul className="list-disc pl-5 text-yellow-700 text-sm">
-                        {accountStatus.requirements.eventually_due.map(
-                          (req) => (
-                            <li key={req}>{req.replace(/_/g, " ")}</li>
-                          )
-                        )}
-                      </ul>
-                    </div>
-                  )}
-                  {/* Only show Add Information button if there are requirements */}
-                  {!accountLinkCreatePending && (
-                    <button
-                      onClick={async () => {
-                        setAccountLinkCreatePending(true);
-                        setError(false);
-                        try {
-                          const { url } =
-                            await createStripeConnectAccountLink(
-                              stripeConnectId
-                            );
-                          router.push(url);
-                        } catch (error) {
-                          console.error(
-                            "Error creating Stripe Connect account link:",
-                            error
-                          );
-                          setError(true);
-                        }
-                        setAccountLinkCreatePending(false);
-                      }}
-                      className="mt-4 bg-yellow-600 text-white px-4 py-2 rounded-lg hover:bg-yellow-700 transition-colors"
-                    >
-                      Complete Requirements
-                    </button>
-                  )}
-                </div>
-              )}
-
-              {/* Action Buttons */}
-              <div className="flex flex-wrap gap-3 mt-6">
-                {accountStatus.isActive && (
-                  <button
-                    onClick={handleManageAccount}
-                    className="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition-colors flex items-center"
-                  >
-                    <Cog className="w-4 h-4 mr-2" />
-                    Seller Dashboard
-                  </button>
-                )}
-                <button
-                  onClick={fetchAccountStatus}
-                  className="bg-gray-100 text-gray-700 px-4 py-2 rounded-lg hover:bg-gray-200 transition-colors"
-                >
-                  Refresh Status
-                </button>
-              </div>
-
-              {error && (
-                <div className="mt-4 bg-red-50 text-red-600 p-3 rounded-lg">
-                  Unable to access Stripe dashboard. Please complete all
-                  requirements first.
-                </div>
-              )}
-            </div>
-          )}
-
-          {/* Loading States */}
-          {accountCreatePending && (
-            <div className="text-center py-4 text-gray-600">
-              Creating your seller account...
-            </div>
-          )}
-          {accountLinkCreatePending && (
-            <div className="text-center py-4 text-gray-600">
-              Preparing account setup...
-            </div>
-          )}
+          <Link href="/seller/verify" className="inline-block mt-3 bg-blue-600 text-white text-sm px-4 py-2 rounded-lg hover:bg-blue-700 transition-colors">
+            Complete Banking Profile →
+          </Link>
         </div>
       </div>
+    );
+  }
+  if (status === "pending") {
+    return (
+      <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 flex items-center gap-3">
+        <Clock className="w-5 h-5 text-amber-600 shrink-0" />
+        <div>
+          <p className="font-semibold text-amber-900">Banking profile under review</p>
+          <p className="text-sm text-amber-700">We&apos;re verifying your details. This usually takes 1–2 business days.</p>
+        </div>
+        <Link href="/seller/verify" className="ml-auto text-sm text-amber-700 underline hover:text-amber-900">Update</Link>
+      </div>
+    );
+  }
+  if (status === "verified") {
+    return (
+      <div className="bg-green-50 border border-green-200 rounded-xl p-4 flex items-center gap-3">
+        <CheckCircle className="w-5 h-5 text-green-600 shrink-0" />
+        <div>
+          <p className="font-semibold text-green-900">Banking profile verified</p>
+          <p className="text-sm text-green-700">Your payouts will be processed on each event day after check-in.</p>
+        </div>
+        <Link href="/seller/verify" className="ml-auto text-sm text-green-700 underline hover:text-green-900">Update</Link>
+      </div>
+    );
+  }
+  // rejected
+  return (
+    <div className="bg-red-50 border border-red-200 rounded-xl p-4 flex items-start gap-3">
+      <AlertTriangle className="w-5 h-5 text-red-600 shrink-0 mt-0.5" />
+      <div>
+        <p className="font-semibold text-red-900">Verification declined</p>
+        <p className="text-sm text-red-700">Please resubmit your banking details to receive payouts.</p>
+        <Link href="/seller/verify" className="inline-block mt-2 text-sm text-red-700 underline hover:text-red-900">Resubmit →</Link>
+      </div>
+    </div>
+  );
+}
+
+export default function SellerDashboard() {
+  const { user } = useUser();
+  const [profile, setProfile] = useState<SellerProfile | null | undefined>(undefined);
+  const [stats, setStats] = useState<SellerStats | null>(null);
+
+  useEffect(() => {
+    if (!user?.id) return;
+    // Fetch seller profile
+    fetch(`/api/seller/profile?userId=${user.id}`)
+      .then((r) => r.json())
+      .then((data) => setProfile(data ?? null))
+      .catch(() => setProfile(null));
+
+    // Fetch seller events to compute summary stats
+    fetch(`/api/events/seller?userId=${user.id}`)
+      .then((r) => r.json())
+      .then((events: Array<{ metrics: { soldTickets: number; revenue: number }; isCancelled: boolean | null }>) => {
+        const totalEvents = events.length;
+        const ticketsSold = events.reduce((s, e) => s + (e.metrics?.soldTickets ?? 0), 0);
+        const revenueHeld = events
+          .filter((e) => !e.isCancelled)
+          .reduce((s, e) => s + (e.metrics?.revenue ?? 0), 0);
+        setStats({ totalEvents, ticketsSold, revenueHeld, pendingPayouts: 0 });
+      })
+      .catch(console.error);
+  }, [user?.id]);
+
+  if (profile === undefined) return <Spinner />;
+
+  return (
+    <div className="max-w-3xl mx-auto p-6 space-y-6">
+      {/* Header */}
+      <div className="bg-gradient-to-r from-blue-600 to-blue-800 rounded-xl px-6 py-8 text-white">
+        <h1 className="text-2xl font-bold">Seller Dashboard</h1>
+        <p className="text-blue-100 mt-1">
+          Welcome back{user?.firstName ? `, ${user.firstName}` : ""}! Manage your events and track your earnings.
+        </p>
+      </div>
+
+      {/* Verification Banner */}
+      <VerificationBadge status={profile?.verificationStatus ?? null} />
+
+      {/* Quick Actions */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <Link
+          href="/seller/new-event"
+          className="flex items-center gap-3 bg-blue-600 text-white px-6 py-4 rounded-xl hover:bg-blue-700 transition-colors shadow-md"
+        >
+          <Plus className="w-6 h-6" />
+          <div>
+            <p className="font-semibold">Sell Tickets</p>
+            <p className="text-sm text-blue-100">Create a new event</p>
+          </div>
+        </Link>
+        <Link
+          href="/seller/events"
+          className="flex items-center gap-3 bg-white border border-gray-200 text-gray-700 px-6 py-4 rounded-xl hover:bg-gray-50 transition-colors shadow-sm"
+        >
+          <CalendarDays className="w-6 h-6 text-blue-600" />
+          <div>
+            <p className="font-semibold">My Events</p>
+            <p className="text-sm text-gray-500">View sales & metrics</p>
+          </div>
+        </Link>
+      </div>
+
+      {/* Platform info */}
+      <div className="bg-gray-50 border border-gray-200 rounded-xl p-5 space-y-3">
+        <h3 className="font-semibold text-gray-800">How it works</h3>
+        <ul className="space-y-2 text-sm text-gray-600">
+          <li className="flex items-start gap-2">
+            <span className="text-blue-500 font-bold">1.</span>
+            Create your event and set a ticket price (or make it free).
+          </li>
+          <li className="flex items-start gap-2">
+            <span className="text-blue-500 font-bold">2.</span>
+            Buyers purchase tickets — a <strong>R5 service fee</strong> is added per ticket (paid by the buyer).
+          </li>
+          <li className="flex items-start gap-2">
+            <span className="text-blue-500 font-bold">3.</span>
+            Ticket revenue is <strong>held by the platform</strong> until your event day.
+          </li>
+          <li className="flex items-start gap-2">
+            <span className="text-blue-500 font-bold">4.</span>
+            After check-in on event day, we process your payout — <strong>95% of ticket revenue</strong> goes to your account.
+          </li>
+        </ul>
+      </div>
+
+      {/* Stats summary */}
+      {stats && (
+        <div className="grid grid-cols-3 gap-4">
+          {[
+            { label: "Total Events", value: String(stats.totalEvents) },
+            { label: "Tickets Sold", value: String(stats.ticketsSold) },
+            { label: "Revenue Held", value: `R${(stats.revenueHeld / 100).toFixed(2)}` },
+          ].map(({ label, value }) => (
+            <div key={label} className="bg-white border border-gray-200 rounded-xl p-4 text-center">
+              <p className="text-2xl font-bold text-gray-900">{value}</p>
+              <p className="text-xs text-gray-500 mt-1">{label}</p>
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

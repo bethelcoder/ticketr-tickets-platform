@@ -1,80 +1,57 @@
 "use server";
 
-import { stripe } from "@/lib/stripe";
-import { getConvexClient } from "@/lib/convex";
-import { api } from "@/convex/_generated/api";
-import { Id } from "@/convex/_generated/dataModel";
+import { getEventById, cancelEvent } from "@/lib/data/events";
+import { getValidTicketsForEvent, updateTicketStatus } from "@/lib/data/tickets";
 
-export async function refundEventTickets(eventId: Id<"events">) {
-  const convex = getConvexClient();
-
+/**
+ * Cancels an event and marks all valid tickets as refunded.
+ *
+ * NOTE: PayFast does not support server-initiated refunds via API.
+ * Actual bank refunds must be processed manually through the PayFast
+ * merchant dashboard (https://www.payfast.co.za/merchant/dashboard).
+ * This function marks tickets as refunded in the database, which serves
+ * as the internal record. The platform admin is responsible for issuing
+ * the actual refunds to buyers.
+ */
+export async function refundEventTickets(eventId: number) {
   // Get event details
-  const event = await convex.query(api.events.getById, { eventId });
+  const event = await getEventById(eventId);
   if (!event) throw new Error("Event not found");
 
-  // Get event owner's Stripe Connect ID
-  const stripeConnectId = await convex.query(
-    api.users.getUsersStripeConnectId,
-    {
-      userId: event.userId,
-    }
-  );
-
-  if (!stripeConnectId) {
-    throw new Error("Stripe Connect ID not found");
-  }
-
   // Get all valid tickets for this event
-  const tickets = await convex.query(api.tickets.getValidTicketsForEvent, {
-    eventId,
-  });
+  const tickets = await getValidTicketsForEvent(eventId);
 
-  // Process refunds for each ticket
+  // Mark all tickets as refunded in the database
   const results = await Promise.allSettled(
     tickets.map(async (ticket) => {
       try {
-        if (!ticket.paymentIntentId) {
-          throw new Error("Payment information not found");
-        }
-
-        // Issue refund through Stripe
-        await stripe.refunds.create(
-          {
-            payment_intent: ticket.paymentIntentId,
-            reason: "requested_by_customer",
-          },
-          {
-            stripeAccount: stripeConnectId,
-          }
-        );
-
-        // Update ticket status to refunded
-        await convex.mutation(api.tickets.updateTicketStatus, {
-          ticketId: ticket._id,
-          status: "refunded",
-        });
-
-        return { success: true, ticketId: ticket._id };
-      } catch (error) {
-        console.error(`Failed to refund ticket ${ticket._id}:`, error);
-        return { success: false, ticketId: ticket._id, error };
+        await updateTicketStatus(ticket.id, "refunded");
+        return { success: true, ticketId: ticket.id };
+      } catch (err) {
+        console.error(`Failed to mark ticket ${ticket.id} as refunded:`, err);
+        return { success: false, ticketId: ticket.id, error: err };
       }
     })
   );
 
-  // Check if all refunds were successful
+  // Check if all DB updates were successful
   const allSuccessful = results.every(
     (result) => result.status === "fulfilled" && result.value.success
   );
 
   if (!allSuccessful) {
     throw new Error(
-      "Some refunds failed. Please check the logs and try again."
+      "Some ticket refund records failed to update. Please check the logs."
     );
   }
 
-  // Cancel the event instead of deleting it
-  await convex.mutation(api.events.cancelEvent, { eventId });
+  // Cancel the event
+  await cancelEvent(eventId);
 
-  return { success: true };
+  console.log(
+    `Event ${eventId} cancelled and ${tickets.length} ticket(s) marked as refunded. ` +
+    `Manual refunds must be processed via the PayFast merchant dashboard.`
+  );
+
+  return { success: true, refundedCount: tickets.length };
 }
